@@ -724,6 +724,21 @@ rich = ["rich (>=13.9.4)"]
 ws = ["websockets (>=15.0.1)"]
 
 [[package]]
+name = "mcp-server"
+version = "0.1.4"
+description = "A custom MCP server that provides useful tools and resources for AI assistants"
+optional = false
+python-versions = ">=3.10"
+groups = ["main"]
+files = [
+    {file = "mcp_server-0.1.4-py3-none-any.whl", hash = "sha256:f3f0be6028aff41e2969f68be2ca5c0282b6337ebed33d0556dea1c9a1337221"},
+    {file = "mcp_server-0.1.4.tar.gz", hash = "sha256:8440ff4427e31006aec8782f8490bd57ccaf3f63e806e180a9042a70602f141e"},
+]
+
+[package.dependencies]
+mcp = ">=1.6.0"
+
+[[package]]
 name = "mdurl"
 version = "0.1.2"
 description = "Markdown URL utilities"
@@ -2180,4 +2195,4 @@ cffi = ["cffi (>=1.17) ; python_version >= \"3.13\" and platform_python_implemen
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.12,<4.0"
-content-hash = "20afbae19331795adefd061e5e86172ba6838a675b3b16cb0855930a85d065bc"
+content-hash = "ae6ff6ea847517b06b7566e22b16527ee92fae183dd00edaae198ae30267091c"

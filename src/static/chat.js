@@ -47,10 +47,10 @@ function sendMessage(text, showUserBubble = true) {
     sendBtn.disabled = true;
 
     // Placeholder for AI message while waiting
-    const aiMsgDiv = document.createElement('div');
-    aiMsgDiv.className = 'message ai';
-    aiMsgDiv.innerText = '...';
-    chatWindow.appendChild(aiMsgDiv);
+    const loadingDiv = document.createElement('div');
+    loadingDiv.className = 'message ai';
+    loadingDiv.innerText = '...';
+    chatWindow.appendChild(loadingDiv);
     chatWindow.scrollTop = chatWindow.scrollHeight;
 
     (async () => {
@@ -64,20 +64,33 @@ function sendMessage(text, showUserBubble = true) {
                 body: formData.toString()
             });
             if (!response.ok) {
-                aiMsgDiv.innerText = '[Error: ' + response.status + ']';
+                loadingDiv.innerText = '[Error: ' + response.status + ']';
             } else {
                 // Streaming support (if backend supports it)
                 const reader = response.body.getReader();
                 const decoder = new TextDecoder();
                 let aiMsg = '';
+                let hasToolEvents = false;
+                
                 while (true) {
                     const { value, done } = await reader.read();
                     if (done) break;
                     const chunk = decoder.decode(value);
+                    
                     if (chunk.startsWith('\n__FINAL__:')) {
+                        // Remove loading placeholder
+                        if (loadingDiv.parentNode) {
+                            loadingDiv.remove();
+                        }
+                        // Create final AI message at the end (after tool events)
+                        const aiMsgDiv = document.createElement('div');
+                        aiMsgDiv.className = 'message ai';
                         aiMsgDiv.innerText = chunk.replace('\n__FINAL__:', '');
+                        chatWindow.appendChild(aiMsgDiv);
+                        chatWindow.scrollTop = chatWindow.scrollHeight;
                         break;
                     } else if (chunk.includes('__TOOL_CALL__:')) {
+                        hasToolEvents = true;
                         // Tool call message
                         const msg = chunk.split('__TOOL_CALL__:')[1].trim();
                         const toolDiv = document.createElement('div');
@@ -87,6 +100,7 @@ function sendMessage(text, showUserBubble = true) {
                         chatWindow.scrollTop = chatWindow.scrollHeight;
                         continue;
                     } else if (chunk.includes('__TOOL_CALL_RESULT__:')) {
+                        hasToolEvents = true;
                         // Tool result message
                         const msg = chunk.split('__TOOL_CALL_RESULT__:')[1].trim();
                         const toolDiv = document.createElement('div');
@@ -97,9 +111,17 @@ function sendMessage(text, showUserBubble = true) {
                         continue;
                     } else {
                         aiMsg += chunk;
-                        aiMsgDiv.innerText = aiMsg;
+                        // Only update loading div if no tool events yet
+                        if (!hasToolEvents) {
+                            loadingDiv.innerText = aiMsg;
+                        }
                     }
                     chatWindow.scrollTop = chatWindow.scrollHeight;
+                }
+                
+                // Cleanup: if loading div still exists and we didn't get FINAL marker
+                if (loadingDiv.parentNode && aiMsg.trim() !== '') {
+                    loadingDiv.innerText = aiMsg;
                 }
             }
         } catch (err) {

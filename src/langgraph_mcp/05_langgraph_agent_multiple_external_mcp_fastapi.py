@@ -54,7 +54,21 @@ async def setup_langgraph_app():
             "args": ["tool", "run", "--from", "office-word-mcp-server", "word_mcp_server"],
             "transport": "stdio",
         },
+        
         # Add other servers as needed
+        
+        # Your local math server
+        "local_math": {
+            "command": "python",
+            "args": [str(current_dir / "local_mcp_servers" / "math_server.py")],
+            "transport": "stdio",
+        },
+        # Your local weather server  
+        "local_weather": {
+            "command": "python",
+            "args": [str(current_dir / "local_mcp_servers" / "weather_server.py")],
+            "transport": "stdio",
+        },
     }
     
     try:
@@ -102,23 +116,31 @@ async def chat_endpoint(request: Request, user_input: str = Form(...), thread_id
     
     async def event_stream():
         final_message = None
+        # Buffer the AI response text - don't stream it yet
+        buffered_response = ""
+        
         async for event in langgraph_app.astream_events(
             {"messages": [HumanMessage(content=user_input)]},
             config=config
         ):
             if VERBOSE: print("Event:", event) # this prints each event happening in the graph in CLI
+            
+            # Buffer AI model streaming chunks instead of yielding immediately
             if event.get("event") == "on_chat_model_stream":
                 chunk = event["data"]["chunk"]
                 if hasattr(chunk, "content") and chunk.content:
-                    yield chunk.content + " "
+                    buffered_response += chunk.content + " "
+                    
             elif event.get("event") == "on_tool_start":
                 tool_name = event.get("name", "tool")
                 tool_args = event.get("data", {}).get("input", {})
                 yield f"\n__TOOL_CALL__:Calling tool '{tool_name}' with args {tool_args}\n"
+                
             elif event.get("event") == "on_tool_end":
                 tool_name = event.get("name", "tool")
                 tool_output = event.get("data", {}).get("output", "")
                 yield f"\n__TOOL_CALL_RESULT__:Tool '{tool_name}' returned: {tool_output}\n"
+                
             elif event.get("event") in ("on_chain_stream", "on_chain_end"):
                 messages = []
                 if "data" in event and "chunk" in event["data"] and "messages" in event["data"]["chunk"]:
@@ -127,6 +149,8 @@ async def chat_endpoint(request: Request, user_input: str = Form(...), thread_id
                     messages = event["data"]["output"]["messages"]
                 if messages:
                     final_message = messages[-1].content
+        
+        # Send the final answer AFTER all tool events
         if final_message:
             yield f"\n__FINAL__:{final_message}"
     
